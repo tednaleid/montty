@@ -23,7 +23,7 @@ struct MainWindow: View {
                     onDragTab: { appDelegate.draggingTabID = $0 },
                     onDragTabEnded: { appDelegate.tabDragEnded($0, releasedAt: $1) },
                     onMoveTabToNewWindow: { appDelegate.moveTabToNewWindow(id: $0) },
-                    draggingTabID: { appDelegate.draggingTabID },
+                    draggingTabID: appDelegate.draggingTabID,
                     onControl: { tab, command in
                         guard let surfaceID = tab.focusedSurfaceID else { return }
                         appDelegate.applyControl(command, to: tab, surfaceID: surfaceID)

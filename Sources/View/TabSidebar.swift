@@ -16,9 +16,10 @@ struct TabSidebar: View {
     let onDragTabEnded: (UUID, CGPoint?) -> Void
     /// Asks for this tab to move into a window of its own.
     let onMoveTabToNewWindow: (UUID) -> Void
-    /// The tab most recently dragged, which a window other than its own cannot
-    /// otherwise learn while the drag is still over it.
-    let draggingTabID: () -> UUID?
+    /// The tab being dragged from any window's sidebar, or nil when no drag is
+    /// in progress. A window other than the tab's own cannot otherwise learn
+    /// which tab is over it.
+    let draggingTabID: UUID?
     let onControl: (Tab, ControlCommand) -> Void
     var repoColorOverrides: [String: PaneTint] = [:]
     var shared = SharedSettings()
@@ -58,6 +59,12 @@ struct TabSidebar: View {
                 owner: Self.listOwner,
                 gapAt: { _ in tabStore.tabs.count }
             ))
+
+            // A drop target is not always told that a drag has left it, so the
+            // end of the drag is what removes the line for certain.
+            .onChange(of: draggingTabID) { _, dragging in
+                if dragging == nil { dropIndicator = nil }
+            }
 
             Divider()
 
@@ -157,10 +164,8 @@ struct TabSidebar: View {
     /// The gap to draw the line in: the one a drag is over, unless dropping
     /// there would leave the dragged tab where it is.
     private var insertionGap: Int? {
-        guard let gap = dropIndicator?.gap else { return nil }
-        let draggedIndex = draggingTabID().flatMap { id in
-            tabStore.tabs.firstIndex { $0.id == id }
-        }
+        guard let gap = dropIndicator?.gap, let draggingTabID else { return nil }
+        let draggedIndex = tabStore.tabs.firstIndex { $0.id == draggingTabID }
         return TabDropTarget.landingIndex(gap: gap, draggedIndex: draggedIndex) == nil ? nil : gap
     }
 
