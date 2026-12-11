@@ -54,6 +54,9 @@ struct TabRow: View {
                         Text(info.displayName)
                             .font(.system(size: 21, weight: .bold))
                             .lineLimit(1)
+                            // A name a little too wide for the sidebar shrinks
+                            // to fit before it is cut off with an ellipsis.
+                            .minimumScaleFactor(0.75)
                             .truncationMode(.tail)
                             .onTapGesture(count: 2) {
                                 editingTabID = tab.id
