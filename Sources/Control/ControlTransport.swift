@@ -125,6 +125,25 @@ enum ControlTransport {
         return .success(reply)
     }
 
+    /// Where the montty a process with `environment` means listens:
+    /// `MONTTY_SOCKET`, or else one path per user. The app and every caller
+    /// ask here, so they agree. TMPDIR is left out of it because a montty
+    /// started from a shell and a caller started by a launcher are given
+    /// different ones.
+    static func socketPath(in environment: [String: String]) -> String {
+        if let named = environment["MONTTY_SOCKET"], !named.isEmpty { return named }
+        return userTemporaryDirectory + "montty-hook.sock"
+    }
+
+    /// The per-user temporary directory macOS assigns, whatever TMPDIR says.
+    private static var userTemporaryDirectory: String {
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+        guard confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, buffer.count) > 0 else {
+            return NSTemporaryDirectory()
+        }
+        return String(cString: buffer)
+    }
+
     /// Fills a `sockaddr_un` for `socketPath`. `sun_path` holds 104 bytes on
     /// macOS, so a longer path is truncated and names a different socket.
     static func address(for socketPath: String) -> sockaddr_un {

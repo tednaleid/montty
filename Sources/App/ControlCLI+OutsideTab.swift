@@ -40,17 +40,18 @@ extension ControlCLI {
     /// Callers racing to do this each start one, and the instance lock leaves
     /// a single montty that answers them all. The same lock turns a start away
     /// from a montty that is still on its way out, which then never answers, so
-    /// a start that has ended without one answering is tried once more.
+    /// a start that has ended without one answering is tried once more. A
+    /// start macOS refuses has nothing to wait for or try again.
     private static func startMontty(for caller: OutsideCaller, inFront: Bool) {
         var started: Result<pid_t, Error>?
         for wait in startWaits {
             if !isRunning(started) {
                 started = launchApp(environment: caller.launchEnvironment, inFront: inFront)
             }
+            if case .failure(let error) = started {
+                fail("could not start montty: \(error.localizedDescription)", .notRunning)
+            }
             if ControlProbe.waitUntilLive(socketPath: caller.socketPath, timeout: wait) { return }
-        }
-        if case .failure(let error) = started {
-            fail("could not start montty: \(error.localizedDescription)", .notRunning)
         }
         let seconds = Int(startWaits.reduce(0, +))
         fail("started montty, but it did not answer on \(caller.socketPath) within \(seconds) seconds", .notRunning)

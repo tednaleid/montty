@@ -23,8 +23,7 @@ enum HookServer {
     /// Per-user, mode 0700, and auto-cleaned. `MONTTY_SOCKET` overrides it so a
     /// dev build never rebinds the installed app's socket, mirroring
     /// MONTTY_SESSION_DIR.
-    static let socketPath = ProcessInfo.processInfo.environment["MONTTY_SOCKET"]
-        ?? NSTemporaryDirectory() + "montty-hook.sock"
+    static let socketPath = ControlTransport.socketPath(in: ProcessInfo.processInfo.environment)
     private nonisolated(unsafe) static var serverFD: Int32 = -1
     private nonisolated(unsafe) static var running = false
 

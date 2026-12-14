@@ -9,11 +9,8 @@ import Foundation
 struct OutsideCaller {
     let environment: [String: String]
 
-    /// Where the montty this caller means listens: `MONTTY_SOCKET`, or else
-    /// where a montty macOS started puts it. The caller's own TMPDIR says
-    /// nothing about that, so the default is asked of the system.
     var socketPath: String {
-        launchEnvironment["MONTTY_SOCKET"] ?? Self.systemTemporaryDirectory + "montty-hook.sock"
+        ControlTransport.socketPath(in: environment)
     }
 
     /// What a montty started for this caller is given: which socket to serve
@@ -23,15 +20,6 @@ struct OutsideCaller {
         environment.filter { key, value in
             ["MONTTY_SOCKET", "MONTTY_SESSION_DIR"].contains(key) && !value.isEmpty
         }
-    }
-
-    /// The per-user temporary directory of an app macOS starts.
-    private static var systemTemporaryDirectory: String {
-        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
-        guard confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, buffer.count) > 0 else {
-            return NSTemporaryDirectory()
-        }
-        return String(cString: buffer)
     }
 
     /// A pane's tab starts where the pane is. Out here there is no pane, and

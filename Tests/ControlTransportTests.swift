@@ -147,4 +147,24 @@ import Testing
         ) == .notRunning)
         #expect(!ControlTransportError.busy.message.contains("not running"))
     }
+
+    // MARK: - Socket path
+
+    /// The app and a caller outside every pane each work the path out alone.
+    /// TMPDIR differs between a montty started from a shell and a caller
+    /// started by a launcher, so a default that followed it would name two
+    /// sockets for one montty.
+    @Test func theDefaultSocketIsTheSameWhateverTemporaryDirectoryTheProcessWasGiven() {
+        let fromAShell = ControlTransport.socketPath(in: ["TMPDIR": "/elsewhere/"])
+        let fromALauncher = ControlTransport.socketPath(in: [:])
+
+        #expect(fromAShell == fromALauncher)
+        #expect(fromAShell.hasPrefix("/var/folders/"))
+        #expect(fromAShell.hasSuffix("/montty-hook.sock"))
+    }
+
+    @Test func aSocketNamedInTheEnvironmentWinsUnlessItIsEmpty() {
+        #expect(ControlTransport.socketPath(in: ["MONTTY_SOCKET": "/tmp/dev.sock"]) == "/tmp/dev.sock")
+        #expect(ControlTransport.socketPath(in: ["MONTTY_SOCKET": ""]).hasSuffix("/montty-hook.sock"))
+    }
 }
