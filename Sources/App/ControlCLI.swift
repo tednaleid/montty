@@ -18,6 +18,9 @@ enum ControlCLI {
             // A hook fired outside montty is normal, not an error worth surfacing to
             // Claude Code.
             if case .hook = invocation { exit(ExitCode.ok.rawValue) }
+            if case .control(.newTab(let spec)) = invocation {
+                runTabFromOutside(spec, caller: OutsideCaller(environment: environment))
+            }
             fail("not running inside a montty pane", .notInPane)
         }
 
@@ -192,19 +195,10 @@ enum ControlCLI {
     private static func request(
         _ command: ControlCommand, surface: String, socketPath: String
     ) -> [String: Any] {
-        let request = ControlRequest(surface: surface, command: command)
-        guard let payload = try? request.encoded() else {
-            fail("could not encode the request", .usage)
-        }
-        let reply: Data
-        switch ControlTransport.roundTrip(payload, socketPath: socketPath, expectReply: true) {
-        case .success(let data) where !data.isEmpty:
-            reply = data
-        case .success:
-            fail(ControlTransportError.disconnected.message, .notRunning)
-        case .failure(let error):
-            fail(error.message, .notRunning)
-        }
+        let payload = encoded(ControlRequest(surface: surface, command: command))
+        let reply = answer(to: ControlTransport.roundTrip(
+            payload, socketPath: socketPath, expectReply: true
+        ))
         let parsed = (try? JSONSerialization.jsonObject(with: reply)) as? [String: Any]
         guard let parsed, parsed["ok"] as? Bool == true else {
             fail(parsed?["error"] as? String ?? "request rejected", .rejected)
@@ -214,7 +208,7 @@ enum ControlCLI {
 
     /// A `--dir` is relative to where the caller ran this, which the app cannot
     /// know, so it is made absolute here, and refused if nothing is there.
-    private static func resolvingDirectory(of command: ControlCommand) -> ControlCommand {
+    static func resolvingDirectory(of command: ControlCommand) -> ControlCommand {
         guard case .newTab(let spec) = command, spec.directory != nil else { return command }
         let resolved = spec.resolvingDirectory(
             cwd: FileManager.default.currentDirectoryPath, home: NSHomeDirectory()
@@ -229,24 +223,12 @@ enum ControlCLI {
     }
 
     private static func runControl(command: ControlCommand, surface: String, socketPath: String) -> Never {
-        let request = ControlRequest(surface: surface, command: resolvingDirectory(of: command))
-        guard let payload = try? request.encoded() else {
-            fail("could not encode the request", .usage)
-        }
-        guard payload.count <= ControlTransport.maxRequestBytes else {
-            fail("request is larger than \(ControlTransport.maxRequestBytes) bytes", .usage)
-        }
-
-        let reply: Data
-        switch ControlTransport.roundTrip(payload, socketPath: socketPath, expectReply: true) {
-        case .success(let data) where !data.isEmpty:
-            reply = data
-        case .success:
-            fail(ControlTransportError.disconnected.message, .notRunning)
-        case .failure(let error):
-            fail(error.message, .notRunning)
-        }
-
+        let payload = encoded(
+            ControlRequest(surface: surface, command: resolvingDirectory(of: command))
+        )
+        let reply = answer(to: ControlTransport.roundTrip(
+            payload, socketPath: socketPath, expectReply: true
+        ))
         let parsed = (try? JSONSerialization.jsonObject(with: reply)) as? [String: Any]
         guard parsed?["ok"] as? Bool == true else {
             fail(parsed?["error"] as? String ?? "request rejected", .rejected)
@@ -258,7 +240,31 @@ enum ControlCLI {
         exit(ExitCode.ok.rawValue)
     }
 
-    private static func fail(_ message: String, _ code: ExitCode) -> Never {
+    /// The bytes of a request, exiting when they are more than montty accepts.
+    static func encoded(_ request: ControlRequest) -> Data {
+        guard let payload = try? request.encoded() else {
+            fail("could not encode the request", .usage)
+        }
+        guard payload.count <= ControlTransport.maxRequestBytes else {
+            fail("request is larger than \(ControlTransport.maxRequestBytes) bytes", .usage)
+        }
+        return payload
+    }
+
+    /// What montty answered, exiting when it could not be reached or closed
+    /// the connection without answering.
+    static func answer(to outcome: Result<Data, ControlTransportError>) -> Data {
+        switch outcome {
+        case .success(let data) where !data.isEmpty:
+            return data
+        case .success:
+            fail(ControlTransportError.disconnected.message, .notRunning)
+        case .failure(let error):
+            fail(error.message, .notRunning)
+        }
+    }
+
+    static func fail(_ message: String, _ code: ExitCode) -> Never {
         FileHandle.standardError.write(Data("montty: \(message)\n".utf8))
         exit(code.rawValue)
     }

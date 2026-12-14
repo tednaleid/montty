@@ -32,6 +32,7 @@ extension AppDelegate {
             controllers[id]?.window.makeKeyAndOrderFront(nil)
             focusActiveSurface()
         }
+        if outcome.activateApp { NSApp.activate(ignoringOtherApps: true) }
         if outcome.save { saveSession() }
         if outcome.quit { NSApp.terminate(nil) }
     }
@@ -178,6 +179,12 @@ extension AppDelegate {
     /// pane it was opened from.
     func newWindow() {
         apply(useCases.newWindow(from: focusedSurfaceID()))
+    }
+
+    /// Opens a tab for a caller outside montty, which has no pane to open it
+    /// from.
+    func openTabInFrontWindow(_ spec: NewTab) {
+        apply(useCases.openTabInFrontWindow(spec))
     }
 
     /// Moves a tab to `index` in `window`: a reorder when it is already there,

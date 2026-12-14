@@ -8,6 +8,7 @@ also get `MONTTY_BIN` pointing at it by absolute path, for scripts that rewrite
 
 Most commands only work from inside a montty pane -- run one anywhere else and
 it exits 2, because there is no surface for it to act on. The exceptions:
+`montty tab new` also [opens a tab from outside montty](#from-outside-montty),
 `montty --version` and `montty --help` print and exit 0 from anywhere,
 `montty install-hooks` and `montty uninstall-hooks` only edit a file and run
 from anywhere, and `montty hook <event>` also exits 0 outside a pane, since a
@@ -122,7 +123,8 @@ montty tab new [--dir <path>] [--name <text>] [--focus] [-- <command> [<argument
 ```
 
 `montty tab new` opens a tab in the window of the surface that ran it, so a
-script or an agent can start more work without anyone driving the GUI.
+script or an agent can start more work without anyone driving the GUI. It also
+works [from outside montty](#from-outside-montty).
 
 | option | effect |
 |---|---|
@@ -154,6 +156,38 @@ holds the `launch` line, not the command.
 
 Restoring a session does not run the command again.
 
+### From outside montty
+
+A menu bar app, a launcher, or a shell in another terminal can open a tab too.
+There is no `montty` on its `PATH`, so it runs the binary in the app bundle:
+
+```bash
+/Applications/Montty.app/Contents/MacOS/montty tab new --focus --name notes --dir ~/notes -- vim today.md
+```
+
+With no surface to go by, three things differ:
+
+- The tab goes at the end of the tabs of the window in front, which is the last
+  one used when another app is active.
+- `--focus` selects the tab, raises its window, out of the Dock if it is
+  minimized, and brings montty in front of the app you are in. Without it the
+  tab opens in the background and montty stays where it is.
+- Without `--dir`, the tab's shell starts in your home directory.
+
+If montty is not running, the command starts it, waits for it to restore its
+session, and then opens the tab. Montty is started as an app of its own: it is
+not a child of the caller and gets nothing from the caller's environment except
+`MONTTY_SOCKET` and `MONTTY_SESSION_DIR`, when they are set. Without `--focus`
+it starts behind the app you are in. Several commands run at once while montty
+is closed start one montty, and each opens its tab. A montty that does not
+answer within 15 seconds is exit 3.
+
+`MONTTY_SOCKET` also says which running montty to talk to, as it does for a
+build started with `just run`. Without it the command talks to the montty
+you open from the Dock or Finder. "Outside" means `MONTTY_SURFACE_ID` is not set. A shell that has it set
+belongs to a pane, and if that pane has closed the command exits 1 and opens
+nothing.
+
 ## Examples
 
 ```bash
@@ -168,9 +202,9 @@ montty info | jq -r .git.branch
 | exit | meaning |
 |---|---|
 | 0 | ok |
-| 1 | montty rejected the request (unknown surface, not in a repo, tab name over 256 characters, invalid resume command, a new-tab prompt that is too long or holds a NUL byte, a settings file that is not a JSON object) |
-| 2 | not running inside a montty pane |
-| 3 | montty is not reachable: not running, or busy and refusing connections |
+| 1 | montty rejected the request (unknown surface, a running montty too old to open a tab from outside it, not in a repo, tab name over 256 characters, invalid resume command, a new-tab prompt that is too long or holds a NUL byte, a settings file that is not a JSON object) |
+| 2 | not running inside a montty pane, for a command that needs one |
+| 3 | montty is not reachable: not running, busy and refusing connections, or started by `montty tab new` and not answering |
 | 64 | usage error: unknown scope, setting, or verb, a setting at a scope that does not accept it, a bad value, extra arguments, a `--dir` that is not a directory, request over 1 MiB |
 
 ## Claude Code hooks

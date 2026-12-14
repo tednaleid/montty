@@ -46,7 +46,9 @@ enum ControlPing {
 
 /// One request carries exactly one command, matching one ControlCommand.
 struct ControlRequest: Equatable {
-    let surface: String
+    /// The pane that asked, by its `MONTTY_SURFACE_ID`. Nil for a caller
+    /// outside every pane, which only a new tab can do without.
+    let surface: String?
     let command: ControlCommand
 
     enum DecodeFailure: Error, Equatable {
@@ -76,6 +78,12 @@ struct ControlRequest: Equatable {
         }
         guard ((root["v"] as? Int) ?? 0) <= ControlWire.version else {
             throw DecodeFailure.unsupportedVersion
+        }
+        // Only a request with no surface at all came from outside. One that
+        // names a surface badly came from a pane, and has to fail rather than
+        // act on whichever window is in front.
+        if cmd == "new-tab", !root.keys.contains("surface") {
+            return ControlRequest(surface: nil, command: .newTab(try newTabCommand(root)))
         }
         guard let surface = root["surface"] as? String, !surface.isEmpty else {
             throw DecodeFailure.malformed
@@ -243,7 +251,8 @@ struct ControlRequest: Equatable {
     }
 
     func encoded() throws -> Data {
-        var root: [String: Any] = ["v": ControlWire.version, "surface": surface]
+        var root: [String: Any] = ["v": ControlWire.version]
+        root["surface"] = surface
         switch command {
         case .info:
             root["cmd"] = "info"

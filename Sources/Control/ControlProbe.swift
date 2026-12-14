@@ -40,4 +40,16 @@ enum ControlProbe {
         }
         return .live
     }
+
+    /// Asks until a montty answers or `timeout` seconds pass, for a caller that
+    /// has just started one. Montty opens its socket once its session is
+    /// restored, so an answer also means it has a window.
+    static func waitUntilLive(socketPath: String, timeout: TimeInterval) -> Bool {
+        let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(timeout * 1_000_000_000)
+        while true {
+            if probe(socketPath: socketPath) == .live { return true }
+            guard DispatchTime.now().uptimeNanoseconds < deadline else { return false }
+            usleep(50_000)
+        }
+    }
 }

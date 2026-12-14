@@ -16,6 +16,7 @@ import Testing
         #expect(outcome.destroySurfaces.isEmpty)
         #expect(outcome.closeWindows.isEmpty)
         #expect(outcome.raiseWindow == nil)
+        #expect(outcome.activateApp == false)
         #expect(outcome.applySettings == nil)
         #expect(outcome.save == false)
         #expect(outcome.quit == false)

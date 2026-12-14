@@ -129,10 +129,12 @@ enum CLI {
     struct TabNew: ParsableCommand, InvocationCommand {
         static let configuration = CommandConfiguration(
             commandName: "new",
-            abstract: "Open a tab in this window, optionally running a command in it.",
+            abstract: "Open a tab, optionally running a command in it.",
             discussion: """
-            The tab opens after this window's other tabs and stays in the
-            background unless --focus is given. Everything after -- is a
+            The tab opens after the other tabs of this window and stays in the
+            background unless --focus is given. Run outside montty, the command
+            uses the window in front, and starts montty if it is not running.
+            There --focus also brings montty to the front. Everything after -- is a
             command for the new shell to run. Its arguments arrive exactly as
             given, whatever they contain:
 
@@ -142,7 +144,7 @@ enum CLI {
 
         @Option(
             name: .customLong("dir"),
-            help: "Where the new shell starts. Defaults to this surface's directory."
+            help: "Where the new shell starts. Defaults to this surface's directory, or home outside montty."
         )
         var directory: String?
 
