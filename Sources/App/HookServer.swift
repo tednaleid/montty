@@ -171,7 +171,7 @@ enum HookServer {
                     + "\(NewTab.maxCommandCharacters) characters with no NUL bytes"
             )
         } catch {
-            response = .failure("malformed request")
+            response = .failure(ControlError.malformedRequest.rawValue)
         }
 
         reply(response, to: clientFD)
@@ -191,10 +191,17 @@ enum HookServer {
 
         DispatchQueue.main.async {
             defer { semaphore.signal() }
+            if request.surface == nil, case .newTab(let spec) = request.command,
+               let appDelegate = findAppDelegate() {
+                appDelegate.openTabInFrontWindow(spec)
+                response = .ok
+                return
+            }
             // The pane that ran the CLI can be in any window, so this asks
             // every window rather than the one in front.
             guard let appDelegate = findAppDelegate(),
-                  let target = appDelegate.registry.locate(monttyID: request.surface) else {
+                  let surface = request.surface,
+                  let target = appDelegate.registry.locate(monttyID: surface) else {
                 response = .failure(ControlError.unknownSurface.rawValue)
                 return
             }

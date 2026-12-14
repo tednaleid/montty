@@ -4,8 +4,9 @@
 import Foundation
 
 /// What `montty tab new` asks for. A tab opens in the window of the pane that
-/// asked, behind whatever is in front unless `focus` says otherwise, so a
-/// session that spawns tabs does not pull the user off the one they are in.
+/// asked, or in the window in front for a caller outside montty, behind
+/// whatever is in front unless `focus` says otherwise, so a session that spawns
+/// tabs does not pull the user off the one they are in.
 struct NewTab: Equatable {
     /// Where the tab's shell starts. Absolute once it crosses the socket; nil
     /// inherits the directory of the pane that asked.

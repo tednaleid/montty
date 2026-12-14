@@ -183,8 +183,38 @@ final class WindowUseCases {
     /// pane that has since closed opens no tab in whichever window is in front.
     func openTab(_ spec: NewTab, fromMonttyID monttyID: String) -> WindowOutcome {
         guard let origin = registry.locate(monttyID: monttyID) else { return WindowOutcome() }
-        let window = origin.window
+        return openTab(
+            spec, in: origin.window, directory: origin.tab.surfaceDirectories[origin.surfaceID]
+        )
+    }
 
+    /// Open a tab for a caller outside montty, which has no pane to place it
+    /// by: at the end of the tabs of the window in front. The caller is in some
+    /// other app, so `spec.focus` also raises the window and brings montty
+    /// forward, and without it the user stays where they are. With no window
+    /// open the tab gets one.
+    func openTabInFrontWindow(_ spec: NewTab) -> WindowOutcome {
+        let front = registry.keyWindow
+        let window = front ?? registry.add()
+
+        var outcome = openTab(spec, in: window, directory: nil)
+        if front == nil {
+            outcome.createWindows = [
+                WindowPlan(windowID: window.id, frame: nil, cascadeFrom: nil)
+            ]
+        }
+        if spec.focus {
+            outcome.raiseWindow = window.id
+            outcome.activateApp = true
+        }
+        return outcome
+    }
+
+    /// Adds the tab `spec` describes to `window`. It starts in `directory`
+    /// unless `spec` names one.
+    private func openTab(
+        _ spec: NewTab, in window: WindowModel, directory: String?
+    ) -> WindowOutcome {
         let tab = Tab(name: spec.name ?? "", position: window.tabStore.tabs.count)
         // `Tab.init` seeds one leaf with a placeholder surface id. Take that
         // leaf's id: `surfacesCreated` remaps it to the id Ghostty mints.
@@ -204,7 +234,7 @@ final class WindowUseCases {
                 windowID: window.id,
                 tabID: tab.id,
                 monttyID: monttyID,
-                workingDirectory: spec.directory ?? origin.tab.surfaceDirectories[origin.surfaceID],
+                workingDirectory: spec.directory ?? directory,
                 resumeCommand: nil,
                 runsLaunch: !spec.command.isEmpty
             )

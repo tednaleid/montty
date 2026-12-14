@@ -134,6 +134,39 @@ import Testing
         #expect(spec == NewTab())
     }
 
+    @Test func aRequestFromOutsideEveryPaneNamesNoSurface() throws {
+        let spec = NewTab(directory: "/Users/dev", name: "review", command: ["htop"], focus: true)
+
+        let data = try ControlRequest(surface: nil, command: .newTab(spec)).encoded()
+        let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+
+        #expect(root?.keys.contains("surface") == false)
+        #expect(try ControlRequest.decode(data) == ControlRequest(surface: nil, command: .newTab(spec)))
+    }
+
+    /// Only a request with no surface at all came from outside. One that has a
+    /// surface and names it badly came from a pane, and must not open a tab in
+    /// whichever window is in front.
+    @Test func aRequestWithAnUnusableSurfaceIsNotOneFromOutside() {
+        for surface in [#""""#, "null", "7"] {
+            let json = Data(#"{"v":1,"cmd":"new-tab","surface":\#(surface)}"#.utf8)
+
+            #expect(throws: ControlRequest.DecodeFailure.malformed) {
+                try ControlRequest.decode(json)
+            }
+        }
+    }
+
+    @Test func everyOtherRequestStillNeedsASurface() {
+        for command in ["info", "launch", "set"] {
+            let json = Data(#"{"v":1,"cmd":"\#(command)","prop":"name","value":"x"}"#.utf8)
+
+            #expect(throws: ControlRequest.DecodeFailure.malformed) {
+                try ControlRequest.decode(json)
+            }
+        }
+    }
+
     @Test func aRelativeDirectoryIsRefused() {
         let json = Data(#"{"v":1,"cmd":"new-tab","surface":"M1","dir":"work/montty"}"#.utf8)
 

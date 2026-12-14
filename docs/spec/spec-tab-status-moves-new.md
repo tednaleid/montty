@@ -133,6 +133,22 @@ Opens a tab in the window of the surface that ran the command.
 - It prints nothing on success.
 - A request from a surface montty no longer knows opens nothing.
 
+Run outside every surface, that is with no `MONTTY_SURFACE_ID`:
+
+- The tab is added at the end of the tabs of the window in front. With no
+  window open it gets one.
+- `--focus` also raises the window and activates montty. Without it montty does
+  not come forward.
+- Its shell starts in `--dir`, or in the home directory.
+- If nothing listens on the socket, montty is started through Launch Services
+  with only `MONTTY_SOCKET` and `MONTTY_SESSION_DIR` from the caller's
+  environment, and the request is sent once it answers. No answer within 15
+  seconds is exit 3.
+- The request is a `new-tab` with no `surface` key. One with a `surface` that is
+  empty or not text is malformed, so a broken request from a pane never falls
+  through to the window in front. An app from before this calls the request
+  malformed, which the command reports as a montty that needs a restart.
+
 `new` is a verb under a scope. The grammar in
 [spec-cli-grammar.md](spec-cli-grammar.md) gains: a scope may have verbs as
 well as settings.
@@ -166,9 +182,10 @@ session does not run the command again.
 - `TabStore.detach(id:)` and `insert(tab:at:)`; `close` is `detach` plus the
   closed-directory record.
 - `WindowUseCases.moveTab`, `tabDragEnded`, `moveTabToNewWindow`, and
-  `openTab` make every decision and return a `WindowOutcome`.
-  `TabDropTarget` works out gaps and landing indexes. `Sources/App` supplies
-  window frames, screens and the release point, and applies outcomes.
+  `openTab` and `openTabInFrontWindow` make every decision and return a
+  `WindowOutcome`. `TabDropTarget` works out gaps and landing indexes.
+  `Sources/App` supplies window frames, screens and the release point, and
+  applies outcomes.
 - `SurfacePlan.runsLaunch` says a new surface types the launch line.
   `WindowUseCases` keeps each command by montty surface id until
   `takeLaunch` hands it over.
@@ -206,6 +223,9 @@ Unit tests:
   unknown flags, directory resolution.
 - `openTab`: placement, focus, directory fallback, unknown caller.
 - The kept command is handed over once.
+- `openTabInFrontWindow`: placement, focus and activation, no window open.
+- A `new-tab` request with no surface, and one with an unusable surface.
+- `OutsideCaller`: the socket, the variables passed on, the default directory.
 
 Through the debug server:
 

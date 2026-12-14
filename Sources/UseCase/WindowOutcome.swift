@@ -15,6 +15,8 @@ struct WindowOutcome: Equatable {
     /// back as `windowDidClose(id:)`.
     var closeWindows: [UUID] = []
     var raiseWindow: UUID?
+    /// Bring montty in front of whatever app the user is in.
+    var activateApp = false
     var applySettings: SettingsUpdate?
     var save = false
     var quit = false

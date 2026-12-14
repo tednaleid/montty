@@ -149,4 +149,45 @@ private final class FakeServer {
 
         #expect(ControlProbe.probe(socketPath: server.socketPath) == .free)
     }
+
+    // MARK: - Waiting for a montty that is starting
+
+    @Test func waitingEndsAsSoonAsAMonttyAnswers() {
+        let server = FakeServer(behavior: .montty)
+        defer { server.stop() }
+
+        let started = DispatchTime.now().uptimeNanoseconds
+        let answered = ControlProbe.waitUntilLive(socketPath: server.socketPath, timeout: 5)
+        let elapsed = DispatchTime.now().uptimeNanoseconds - started
+
+        #expect(answered)
+        #expect(elapsed < 2_000_000_000)
+    }
+
+    /// The socket appears partway through the wait, the way it does when
+    /// montty is started and still restoring its session.
+    @Test func waitingPicksUpASocketThatAppearsLater() throws {
+        let server = FakeServer(behavior: .montty)
+        defer { server.stop() }
+        let later = server.socketPath + "-later"
+        Thread.detachNewThread {
+            usleep(150_000)
+            rename(server.socketPath, later)
+        }
+
+        #expect(ControlProbe.waitUntilLive(socketPath: later, timeout: 5))
+    }
+
+    @Test func waitingGivesUpAtItsTimeout() {
+        let server = FakeServer(behavior: .montty)
+        server.stop()
+
+        let started = DispatchTime.now().uptimeNanoseconds
+        let answered = ControlProbe.waitUntilLive(socketPath: server.socketPath, timeout: 0.3)
+        let elapsed = DispatchTime.now().uptimeNanoseconds - started
+
+        #expect(!answered)
+        #expect(elapsed >= 300_000_000)
+        #expect(elapsed < 2_000_000_000)
+    }
 }
